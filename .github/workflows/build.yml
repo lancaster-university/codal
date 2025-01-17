@@ -1,0 +1,69 @@
+name: Build Test Targets
+
+on:
+  push:
+    branches: '**'
+  pull_request:
+    branches: '*'
+
+jobs:
+  build-py-script:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        # Newest GCC version trigger issues with multiple targets
+        gcc: ['6-2016-q4', '14.2.Rel1']
+        # Oldest supported CMake, and empty string installs latest version
+        cmake: ['3.6.0', '']
+        # By default run build.py with '-t', which builds all test targets
+        target: ['-t']
+        # Some targets don't compile with the above dependency versions, so the
+        # "build all" step excludes them via targets.json `test_ignore=true`
+        # These specific environments are set up to build them successfully
+        include:
+          # Affected by the issue described in this PR for a different target:
+          # https://github.com/lancaster-university/codal-core/pull/165
+          - os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+            target: 'codal-jacdac-feather'
+          # Not all arm-none-eabi-gcc versions define u_int8_t, u_int16_t, u_int32_t
+          - os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+            target: 'codal-stm32-iot-node'
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    name: "T ${{ matrix.target }}: ${{ matrix.os }}, gcc ${{ matrix.gcc }}, cmake ${{ matrix.cmake || 'latest'}}"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          # Minimum version available for ubuntu-24.04
+          python-version: '3.8'
+      - name: Setup arm-none-eabi-gcc ${{ matrix.gcc }}
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: ${{ matrix.gcc }}
+      # CMake 3.6 Linux binaries need libidn.so.11, which Ubuntu 24.04 doesn't have
+      - name: Install libidn for CMake 3.6
+        if: runner.os == 'Linux' && startsWith(matrix.cmake, '3.6.')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libidn12
+          sudo ln -s libidn.so.12 /usr/lib/x86_64-linux-gnu/libidn.so.11
+      - name: Setup CMake ${{ matrix.cmake }}
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: ${{ matrix.cmake }}
+      - name: Install Ninja via PyPI
+        run: python -m pip install ninja
+      - name: Check Versions
+        run: |
+          arm-none-eabi-gcc --version
+          cmake --version
+          ninja --version
+          python --version
+      - name: Build all test platforms
+        run: python build.py ${{ matrix.target }}
