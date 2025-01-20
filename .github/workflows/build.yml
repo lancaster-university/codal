@@ -23,15 +23,45 @@ jobs:
         include:
           # Affected by the issue described in this PR for a different target:
           # https://github.com/lancaster-university/codal-core/pull/165
-          - os: ubuntu-24.04
+          - target: 'codal-jacdac-feather'
+            os: ubuntu-24.04
             gcc: '10-2020-q4'
             cmake: '3.24.3'
-            target: 'codal-jacdac-feather'
           # Not all arm-none-eabi-gcc versions define u_int8_t, u_int16_t, u_int32_t
-          - os: ubuntu-24.04
+          - target: 'codal-stm32-iot-node'
+            os: ubuntu-24.04
             gcc: '10-2020-q4'
             cmake: '3.24.3'
-            target: 'codal-stm32-iot-node'
+          # Affected by these issues:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/12
+          - target: 'codal-circuit-playground'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Affected by this issue reported for another target:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          - target: 'codal-makeable'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Affected by this issue reported for another target:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          - target: 'codal-big-brainpad'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Requires CMake 3.13 or higher
+          - target: 'codal-pi-pico'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # These targets are not built in CI:
+          # - codal-arduino-uno: Requires avr-gcc
+          # - codal-huzzah: Requires the Xtensa compiler (ESP8266)
+          # - codal-microbit: The micro:bit V1 target doesn't have a target-locked.json file
+          # - codal-wds: Private repository, so it cannot be cloned
+          # - codal-puya-startkit: Doesn't have a sample application to build
       fail-fast: false
     runs-on: ${{ matrix.os }}
     name: "T ${{ matrix.target }}: ${{ matrix.os }}, gcc ${{ matrix.gcc }}, cmake ${{ matrix.cmake || 'latest'}}"
