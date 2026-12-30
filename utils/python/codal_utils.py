@@ -132,7 +132,7 @@ def lock(options):
         print(ln['name'], sha)
     os.chdir(dirname + "/libraries/" + targetdir)
     ver = get_next_version(options)
-    print("Creating snaphot", ver)
+    print("Creating snapshot", ver)
     system("git checkout target-locked.json")
     checkgit()
     target["snapshot_version"] = ver
