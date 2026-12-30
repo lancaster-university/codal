@@ -56,9 +56,10 @@ jobs:
             os: ubuntu-24.04
             gcc: '10-2020-q4'
             cmake: '3.24.3'
+          # These targets need a different compiler, so they have their own jobs:
+          # - codal-arduino-uno: avr-gcc, in the build-avr job
+          # - codal-huzzah: Xtensa compiler (ESP8266), in the build-xtensa job
           # These targets are not built in CI:
-          # - codal-arduino-uno: Requires avr-gcc
-          # - codal-huzzah: Requires the Xtensa compiler (ESP8266)
           # - codal-microbit: The micro:bit V1 target doesn't have a target-locked.json file
           # - codal-wds: Private repository, so it cannot be cloned
           # - codal-puya-startkit: Doesn't have a sample application to build
@@ -97,3 +98,50 @@ jobs:
           python --version
       - name: Build all test platforms
         run: python build.py ${{ matrix.target }}
+
+  # codal-arduino-uno is the only target that uses the AVR_GCC toolchain config.
+  build-avr:
+    runs-on: ubuntu-24.04
+    name: "T codal-arduino-uno"
+    steps:
+      - uses: actions/checkout@v7
+      # Minimum version available for ubuntu-24.04
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.8'
+      # The Ubuntu 24.04 package manager provides avr-gcc 7.3.0
+      - name: Setup avr-gcc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-avr binutils-avr avr-libc
+      - name: Install Ninja & CMake via PyPI
+        run: python -m pip install ninja cmake==3.14.4
+      - name: Check Versions
+        run: |
+          avr-gcc --version
+          cmake --version
+          ninja --version
+          python --version
+      - name: Build codal-arduino-uno
+        run: python build.py codal-arduino-uno
+
+  # codal-huzzah is the only target that uses the XTENSA_GCC toolchain config.
+  # It needs an old ESP8266 toolchain and SDK, via the xtensa.Dockerfile image.
+  build-xtensa:
+    runs-on: ubuntu-latest
+    name: "T codal-huzzah"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Docker image with the ESP8266 toolchain and SDK
+        working-directory: .github/workflows
+        run: docker build --tag codal-xtensa --file xtensa.Dockerfile .
+      - name: Check Versions
+        run: |
+          docker run --rm codal-xtensa xtensa-lx106-elf-gcc --version
+          docker run --rm codal-xtensa cmake --version
+          docker run --rm codal-xtensa ninja --version
+          docker run --rm codal-xtensa python --version
+          docker run --rm codal-xtensa python3 --version
+      - name: Build codal-huzzah
+        run: docker run --rm --volume "$PWD":/codal --workdir /codal codal-xtensa python3 build.py codal-huzzah
