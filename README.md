@@ -1,4 +1,6 @@
-# Codal [![Build Status](https://travis-ci.org/lancaster-university/codal.svg?branch=master)](https://travis-ci.org/lancaster-university/codal)
+# Codal
+
+[![Build Status](https://github.com/lancaster-university/codal/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/lancaster-university/codal/actions/workflows/build.yml)
 
 The main repository for the Component Oriented Device Abstraction Layer (CODAL).
 
@@ -22,7 +24,7 @@ Then follow the build steps listed below.
 2. Install the `arm-none-eabi-*` command line utilities for ARM based devices and/or `avr-gcc`, `avr-binutils`, `avr-libc` for AVR based devices, ensure they are available on your platforms path.
 3. Install [CMake](https://cmake.org)(Cross platform make), this is the entirety of the build system.
     5. If on Windows, install ninja.
-4. Install `Python 2.7` (if you are unfamiliar with CMake), python scripts are used to simplify the build process.
+4. Install `Python 3` (if you are unfamiliar with CMake), python scripts are used to simplify the build process.
 5. Clone this repository
 
 # Building

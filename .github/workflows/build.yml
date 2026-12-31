@@ -1,0 +1,147 @@
+name: Build Test Targets
+
+on:
+  push:
+    branches: '**'
+  pull_request:
+    branches: '*'
+
+jobs:
+  build-py-script:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        # Newest GCC version trigger issues with multiple targets
+        gcc: ['6-2016-q4', '14.2.Rel1']
+        # Oldest supported CMake, and empty string installs latest version
+        cmake: ['3.6.0', '']
+        # By default run build.py with '-t', which builds all test targets
+        target: ['-t']
+        # Some targets don't compile with the above dependency versions, so the
+        # "build all" step excludes them via targets.json `test_ignore=true`
+        # These specific environments are set up to build them successfully
+        include:
+          # Affected by the issue described in this PR for a different target:
+          # https://github.com/lancaster-university/codal-core/pull/165
+          - target: 'codal-jacdac-feather'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Not all arm-none-eabi-gcc versions define u_int8_t, u_int16_t, u_int32_t
+          - target: 'codal-stm32-iot-node'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Affected by these issues:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/12
+          - target: 'codal-circuit-playground'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Affected by this issue reported for another target:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          - target: 'codal-makeable'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Affected by this issue reported for another target:
+          # https://github.com/lancaster-university/codal-circuit-playground/issues/11
+          - target: 'codal-big-brainpad'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # Requires CMake 3.13 or higher
+          - target: 'codal-pi-pico'
+            os: ubuntu-24.04
+            gcc: '10-2020-q4'
+            cmake: '3.24.3'
+          # These targets need a different compiler, so they have their own jobs:
+          # - codal-arduino-uno: avr-gcc, in the build-avr job
+          # - codal-huzzah: Xtensa compiler (ESP8266), in the build-xtensa job
+          # These targets are not built in CI:
+          # - codal-microbit: The micro:bit V1 target doesn't have a target-locked.json file
+          # - codal-wds: Private repository, so it cannot be cloned
+          # - codal-puya-startkit: Doesn't have a sample application to build
+      fail-fast: false
+    runs-on: ${{ matrix.os }}
+    name: "T ${{ matrix.target }}: ${{ matrix.os }}, gcc ${{ matrix.gcc }}, cmake ${{ matrix.cmake || 'latest'}}"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          # Minimum version available for ubuntu-24.04
+          python-version: '3.8'
+      - name: Setup arm-none-eabi-gcc ${{ matrix.gcc }}
+        uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: ${{ matrix.gcc }}
+      # CMake 3.6 Linux binaries need libidn.so.11, which Ubuntu 24.04 doesn't have
+      - name: Install libidn for CMake 3.6
+        if: runner.os == 'Linux' && startsWith(matrix.cmake, '3.6.')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libidn12
+          sudo ln -s libidn.so.12 /usr/lib/x86_64-linux-gnu/libidn.so.11
+      - name: Setup CMake ${{ matrix.cmake }}
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: ${{ matrix.cmake }}
+      - name: Install Ninja via PyPI
+        run: python -m pip install ninja
+      - name: Check Versions
+        run: |
+          arm-none-eabi-gcc --version
+          cmake --version
+          ninja --version
+          python --version
+      - name: Build all test platforms
+        run: python build.py ${{ matrix.target }}
+
+  # codal-arduino-uno is the only target that uses the AVR_GCC toolchain config.
+  build-avr:
+    runs-on: ubuntu-24.04
+    name: "T codal-arduino-uno"
+    steps:
+      - uses: actions/checkout@v7
+      # Minimum version available for ubuntu-24.04
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.8'
+      # The Ubuntu 24.04 package manager provides avr-gcc 7.3.0
+      - name: Setup avr-gcc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-avr binutils-avr avr-libc
+      - name: Install Ninja & CMake via PyPI
+        run: python -m pip install ninja cmake==3.14.4
+      - name: Check Versions
+        run: |
+          avr-gcc --version
+          cmake --version
+          ninja --version
+          python --version
+      - name: Build codal-arduino-uno
+        run: python build.py codal-arduino-uno
+
+  # codal-huzzah is the only target that uses the XTENSA_GCC toolchain config.
+  # It needs an old ESP8266 toolchain and SDK, via the xtensa.Dockerfile image.
+  build-xtensa:
+    runs-on: ubuntu-latest
+    name: "T codal-huzzah"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build Docker image with the ESP8266 toolchain and SDK
+        working-directory: .github/workflows
+        run: docker build --tag codal-xtensa --file xtensa.Dockerfile .
+      - name: Check Versions
+        run: |
+          docker run --rm codal-xtensa xtensa-lx106-elf-gcc --version
+          docker run --rm codal-xtensa cmake --version
+          docker run --rm codal-xtensa ninja --version
+          docker run --rm codal-xtensa python --version
+          docker run --rm codal-xtensa python3 --version
+      - name: Build codal-huzzah
+        run: docker run --rm --volume "$PWD":/codal --workdir /codal codal-xtensa python3 build.py codal-huzzah
