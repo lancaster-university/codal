@@ -8,10 +8,6 @@ This repository is an empty shell that provides the tooling needed to produce a 
 
 ## Installation
 
-### Automatic installation.
-
-This software has its grounding on the founding principles of [Yotta](https://www.mbed.com/en/platform/software/mbed-yotta/), the simplest install path would be to install their tools via their handy installer.
-
 ### Docker
 
 A [docker image](https://hub.docker.com/r/jamesadevine/codal-toolchains/) is available that contains toolchains used to build codal targets. A wrapper [Dockerfile](https://github.com/lancaster-university/codal-docker) is available that can be used to build your project with ease.
