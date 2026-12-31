@@ -25,6 +25,11 @@ if(${device.generate_hex})
     include(${TOOLCHAIN_FOLDER}/hex-generator.cmake)
 endif()
 
+# import toolchain show build size command
+if(${device.show_size})
+    include(${TOOLCHAIN_FOLDER}/size-info.cmake)
+endif()
+
 if("${device.pre_process}" STRGREATER "")
     FORM_SHELL_COMMAND(device device.pre_process SHELL_COMMAND)
     add_custom_target(
